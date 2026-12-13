@@ -116,11 +116,22 @@ class CloudBackupWorker(appContext: Context, params: WorkerParameters) : Worker(
                     bytesDone = 0L,
                     bytesTotal = backup.file.length(),
                 )
-                val uploadResult = BaiduNetdiskClient(applicationContext)
-                    .uploadBackup(backup.file, deviceId, keepLatest) { progress ->
-                        if (isStopped) throw InterruptedException("cloud_backup_stopped")
-                        recordUploadProgress(progress)
-                    }
+                val provider = backupProvider()
+                val uploadResult = if (provider == PROVIDER_WEBDAV) {
+                    FileLogger.i(TAG, "云备份目标：WebDAV")
+                    WebDavClient(applicationContext)
+                        .uploadBackup(backup.file, deviceId, keepLatest) { progress ->
+                            if (isStopped) throw InterruptedException("cloud_backup_stopped")
+                            recordUploadProgress(progress)
+                        }
+                } else {
+                    FileLogger.i(TAG, "云备份目标：百度网盘")
+                    BaiduNetdiskClient(applicationContext)
+                        .uploadBackup(backup.file, deviceId, keepLatest) { progress ->
+                            if (isStopped) throw InterruptedException("cloud_backup_stopped")
+                            recordUploadProgress(progress)
+                        }
+                }
                 val successAt = System.currentTimeMillis()
                 UserSettingsStorage.putString(
                     applicationContext,
@@ -199,6 +210,17 @@ class CloudBackupWorker(appContext: Context, params: WorkerParameters) : Worker(
     }
 
     private fun ensureCredentialsPresent() {
+        if (backupProvider() == PROVIDER_WEBDAV) {
+            val url = UserSettingsStorage.getString(
+                applicationContext,
+                UserSettingsKeysNative.CLOUD_BACKUP_WEBDAV_URL,
+                "",
+            ).orEmpty()
+            if (url.isBlank()) {
+                throw IllegalStateException("WebDAV URL is required.")
+            }
+            return
+        }
         val appKey = UserSettingsStorage.getString(
             applicationContext,
             UserSettingsKeysNative.CLOUD_BACKUP_BAIDU_APP_KEY,
@@ -339,8 +361,19 @@ class CloudBackupWorker(appContext: Context, params: WorkerParameters) : Worker(
         )
     }
 
+    private fun backupProvider(): String {
+        val raw = UserSettingsStorage.getString(
+            applicationContext,
+            UserSettingsKeysNative.CLOUD_BACKUP_PROVIDER,
+            PROVIDER_BAIDU,
+        ).orEmpty().trim().lowercase()
+        return if (raw == PROVIDER_WEBDAV) PROVIDER_WEBDAV else PROVIDER_BAIDU
+    }
+
     companion object {
         private const val TAG = "CloudBackupWorker"
+        private const val PROVIDER_BAIDU = "baidu"
+        private const val PROVIDER_WEBDAV = "webdav"
         private const val PROGRESS_WRITE_MIN_INTERVAL_MS = 1000L
         private const val NOTIFICATION_CHANNEL_ID = "cloud_backup"
         private const val NOTIFICATION_ID = 1042

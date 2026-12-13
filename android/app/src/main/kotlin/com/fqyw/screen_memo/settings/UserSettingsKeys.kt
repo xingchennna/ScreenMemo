@@ -39,6 +39,12 @@ object UserSettingsKeysNative {
     const val CLOUD_BACKUP_BAIDU_ACCESS_TOKEN = "cloud_backup_baidu_access_token"
     const val CLOUD_BACKUP_BAIDU_REFRESH_TOKEN = "cloud_backup_baidu_refresh_token"
     const val CLOUD_BACKUP_BAIDU_TOKEN_EXPIRES_AT = "cloud_backup_baidu_token_expires_at"
+    // 备份目标：baidu（默认，兼容旧版） | webdav
+    const val CLOUD_BACKUP_PROVIDER = "cloud_backup_provider"
+    const val CLOUD_BACKUP_WEBDAV_URL = "cloud_backup_webdav_url"
+    const val CLOUD_BACKUP_WEBDAV_USERNAME = "cloud_backup_webdav_username"
+    const val CLOUD_BACKUP_WEBDAV_PASSWORD = "cloud_backup_webdav_password"
+    const val CLOUD_BACKUP_WEBDAV_REMOTE_DIR = "cloud_backup_webdav_remote_dir"
     const val CLOUD_BACKUP_LAST_SUCCESS_AT = "cloud_backup_last_success_at"
     const val CLOUD_BACKUP_LAST_ATTEMPT_AT = "cloud_backup_last_attempt_at"
     const val CLOUD_BACKUP_LAST_STATUS = "cloud_backup_last_status"

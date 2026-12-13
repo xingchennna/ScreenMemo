@@ -1,0 +1,22 @@
+name: debug
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe runner
+        run: |
+          echo "runner ok"
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
+          ls "${ANDROID_HOME:-/nonexistent}" 2>/dev/null | head -20
+          echo "--- java ---"
+          java -version 2>&1 | head -2
+          echo "--- sdkmanager ---"
+          command -v sdkmanager || echo "sdkmanager not on PATH"
+          ls "${ANDROID_HOME:-/nonexistent}/cmdline-tools" 2>/dev/null || echo "no cmdline-tools"
+          echo "--- disk ---"
+          df -h / | tail -1

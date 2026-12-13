@@ -10,6 +10,11 @@ class CloudBackupSettings {
     required this.frequencyDays,
     required this.allowMobileData,
     required this.keepLatestCount,
+    required this.provider,
+    required this.webdavUrl,
+    required this.webdavUsername,
+    required this.webdavPassword,
+    required this.webdavRemoteDir,
     required this.appKey,
     required this.secretKey,
     required this.authorizationCode,
@@ -26,6 +31,11 @@ class CloudBackupSettings {
   final int frequencyDays;
   final bool allowMobileData;
   final int keepLatestCount;
+  final String provider;
+  final String webdavUrl;
+  final String webdavUsername;
+  final String webdavPassword;
+  final String webdavRemoteDir;
   final String appKey;
   final String secretKey;
   final String authorizationCode;
@@ -39,6 +49,9 @@ class CloudBackupSettings {
 
   bool get hasCredentials => appKey.isNotEmpty && secretKey.isNotEmpty;
   bool get isAuthorized => accessToken.isNotEmpty || refreshToken.isNotEmpty;
+  bool get usingWebdav => provider == CloudBackupService.providerWebdav;
+  bool get isReady =>
+      usingWebdav ? webdavUrl.isNotEmpty : (hasCredentials && isAuthorized);
 }
 
 class CloudBackupProgress {
@@ -128,6 +141,9 @@ class CloudBackupService {
 
   static const int defaultFrequencyDays = 30;
   static const int defaultKeepLatestCount = 3;
+  static const String providerBaidu = 'baidu';
+  static const String providerWebdav = 'webdav';
+  static const String defaultWebdavRemoteDir = 'ScreenMemo';
   static const String baiduDeveloperDocsUrl =
       'https://pan.baidu.com/union/doc/fl0hhnulu';
   static const String baiduAuthorizeBaseUrl =
@@ -161,6 +177,36 @@ class CloudBackupService {
       frequencyDays: frequencyDays,
       allowMobileData: allowMobileData,
       keepLatestCount: keepLatestCount,
+      provider:
+          await _settings.getString(
+            UserSettingKeys.cloudBackupProvider,
+            defaultValue: providerBaidu,
+          ) ??
+          providerBaidu,
+      webdavUrl:
+          await _settings.getString(
+            UserSettingKeys.cloudBackupWebdavUrl,
+            defaultValue: '',
+          ) ??
+          '',
+      webdavUsername:
+          await _settings.getString(
+            UserSettingKeys.cloudBackupWebdavUsername,
+            defaultValue: '',
+          ) ??
+          '',
+      webdavPassword:
+          await _settings.getString(
+            UserSettingKeys.cloudBackupWebdavPassword,
+            defaultValue: '',
+          ) ??
+          '',
+      webdavRemoteDir:
+          await _settings.getString(
+            UserSettingKeys.cloudBackupWebdavRemoteDir,
+            defaultValue: defaultWebdavRemoteDir,
+          ) ??
+          defaultWebdavRemoteDir,
       appKey:
           await _settings.getString(
             UserSettingKeys.cloudBackupBaiduAppKey,
@@ -226,7 +272,43 @@ class CloudBackupService {
     required String appKey,
     required String secretKey,
     required String authorizationCode,
+    String? provider,
+    String? webdavUrl,
+    String? webdavUsername,
+    String? webdavPassword,
+    String? webdavRemoteDir,
   }) async {
+    if (provider != null) {
+      await _settings.setString(
+        UserSettingKeys.cloudBackupProvider,
+        provider == providerWebdav ? providerWebdav : providerBaidu,
+      );
+    }
+    if (webdavUrl != null) {
+      await _settings.setString(
+        UserSettingKeys.cloudBackupWebdavUrl,
+        webdavUrl.trim(),
+      );
+    }
+    if (webdavUsername != null) {
+      await _settings.setString(
+        UserSettingKeys.cloudBackupWebdavUsername,
+        webdavUsername.trim(),
+      );
+    }
+    if (webdavPassword != null) {
+      await _settings.setString(
+        UserSettingKeys.cloudBackupWebdavPassword,
+        webdavPassword,
+      );
+    }
+    if (webdavRemoteDir != null) {
+      final String dir = webdavRemoteDir.trim();
+      await _settings.setString(
+        UserSettingKeys.cloudBackupWebdavRemoteDir,
+        dir.isEmpty ? defaultWebdavRemoteDir : dir,
+      );
+    }
     final String nextAppKey = appKey.trim();
     final String nextSecretKey = secretKey.trim();
     final String nextAuthorizationCode = authorizationCode.trim();

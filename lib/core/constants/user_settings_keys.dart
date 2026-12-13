@@ -59,6 +59,13 @@ class UserSettingKeys {
       'cloud_backup_allow_mobile_data';
   static const String cloudBackupKeepLatestCount =
       'cloud_backup_keep_latest_count';
+  // 备份目标：baidu（默认，兼容旧版） | webdav
+  static const String cloudBackupProvider = 'cloud_backup_provider';
+  static const String cloudBackupWebdavUrl = 'cloud_backup_webdav_url';
+  static const String cloudBackupWebdavUsername = 'cloud_backup_webdav_username';
+  static const String cloudBackupWebdavPassword = 'cloud_backup_webdav_password';
+  static const String cloudBackupWebdavRemoteDir =
+      'cloud_backup_webdav_remote_dir';
   static const String cloudBackupBaiduAppKey = 'cloud_backup_baidu_app_key';
   static const String cloudBackupBaiduSecretKey =
       'cloud_backup_baidu_secret_key';

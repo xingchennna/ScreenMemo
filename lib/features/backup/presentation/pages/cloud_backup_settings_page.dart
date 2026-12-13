@@ -23,10 +23,15 @@ class _CloudBackupSettingsPageState extends State<CloudBackupSettingsPage> {
   final TextEditingController _codeController = TextEditingController();
   final TextEditingController _frequencyController = TextEditingController();
   final TextEditingController _keepLatestController = TextEditingController();
+  final TextEditingController _webdavUrlController = TextEditingController();
+  final TextEditingController _webdavUserController = TextEditingController();
+  final TextEditingController _webdavPassController = TextEditingController();
+  final TextEditingController _webdavDirController = TextEditingController();
 
   bool _loading = true;
   bool _enabled = false;
   bool _allowMobileData = false;
+  String _provider = CloudBackupService.providerBaidu;
   bool _busy = false;
   bool _backupActionLocked = false;
   CloudBackupSettings? _settings;
@@ -39,6 +44,10 @@ class _CloudBackupSettingsPageState extends State<CloudBackupSettingsPage> {
     _appKeyController.addListener(_onFormChanged);
     _secretKeyController.addListener(_onFormChanged);
     _codeController.addListener(_onFormChanged);
+    _webdavUrlController.addListener(_onFormChanged);
+    _webdavUserController.addListener(_onFormChanged);
+    _webdavPassController.addListener(_onFormChanged);
+    _webdavDirController.addListener(_onFormChanged);
     _load();
     _startStatusPolling();
   }
@@ -49,11 +58,19 @@ class _CloudBackupSettingsPageState extends State<CloudBackupSettingsPage> {
     _appKeyController.removeListener(_onFormChanged);
     _secretKeyController.removeListener(_onFormChanged);
     _codeController.removeListener(_onFormChanged);
+    _webdavUrlController.removeListener(_onFormChanged);
+    _webdavUserController.removeListener(_onFormChanged);
+    _webdavPassController.removeListener(_onFormChanged);
+    _webdavDirController.removeListener(_onFormChanged);
     _appKeyController.dispose();
     _secretKeyController.dispose();
     _codeController.dispose();
     _frequencyController.dispose();
     _keepLatestController.dispose();
+    _webdavUrlController.dispose();
+    _webdavUserController.dispose();
+    _webdavPassController.dispose();
+    _webdavDirController.dispose();
     super.dispose();
   }
 
@@ -65,10 +82,15 @@ class _CloudBackupSettingsPageState extends State<CloudBackupSettingsPage> {
     _codeController.text = settings.authorizationCode;
     _frequencyController.text = settings.frequencyDays.toString();
     _keepLatestController.text = settings.keepLatestCount.toString();
+    _webdavUrlController.text = settings.webdavUrl;
+    _webdavUserController.text = settings.webdavUsername;
+    _webdavPassController.text = settings.webdavPassword;
+    _webdavDirController.text = settings.webdavRemoteDir;
     setState(() {
       _settings = settings;
       _enabled = settings.enabled;
       _allowMobileData = settings.allowMobileData;
+      _provider = settings.provider;
       _loading = false;
     });
     await _refreshStatus();
@@ -102,6 +124,11 @@ class _CloudBackupSettingsPageState extends State<CloudBackupSettingsPage> {
         appKey: _appKeyController.text,
         secretKey: _secretKeyController.text,
         authorizationCode: _codeController.text,
+        provider: _provider,
+        webdavUrl: _webdavUrlController.text,
+        webdavUsername: _webdavUserController.text,
+        webdavPassword: _webdavPassController.text,
+        webdavRemoteDir: _webdavDirController.text,
       );
       if (!mounted) return;
       UINotifier.success(context, l10n.cloudBackupSettingsSaved);
@@ -331,15 +358,20 @@ class _CloudBackupSettingsPageState extends State<CloudBackupSettingsPage> {
                 children: [
                   _buildTogglePanel(theme, l10n),
                   const SizedBox(height: AppTheme.spacing3),
+                  _buildProviderPanel(theme, l10n),
+                  const SizedBox(height: AppTheme.spacing3),
                   _buildNumberGrid(theme, l10n),
                   const SizedBox(height: AppTheme.spacing3),
-                  _buildPlatformPanel(
-                    theme: theme,
-                    l10n: l10n,
-                    canOpenAuth: canOpenAuth,
-                    canExchange: canExchange,
-                    canUseCloudActions: canUseCloudActions,
-                  ),
+                  if (_provider == CloudBackupService.providerWebdav)
+                    _buildWebdavPanel(theme, l10n)
+                  else
+                    _buildPlatformPanel(
+                      theme: theme,
+                      l10n: l10n,
+                      canOpenAuth: canOpenAuth,
+                      canExchange: canExchange,
+                      canUseCloudActions: canUseCloudActions,
+                    ),
                   const SizedBox(height: AppTheme.spacing3),
                   _buildStatusPanel(
                     theme: theme,
@@ -570,6 +602,153 @@ class _CloudBackupSettingsPageState extends State<CloudBackupSettingsPage> {
           side: BorderSide.none,
         ),
         child: Icon(icon, size: 18),
+      ),
+    );
+  }
+
+  Widget _buildProviderPanel(ThemeData theme, AppLocalizations l10n) {
+    return _panel(
+      theme,
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.spacing3,
+              AppTheme.spacing2,
+              AppTheme.spacing3,
+              AppTheme.spacing1,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.swap_horiz_outlined,
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: AppTheme.spacing2),
+                Expanded(
+                  child: Text(
+                    '备份目标',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          RadioListTile<String>(
+            dense: true,
+            value: CloudBackupService.providerWebdav,
+            groupValue: _provider,
+            onChanged: _busy
+                ? null
+                : (String? value) {
+                    if (value != null) setState(() => _provider = value);
+                  },
+            title: const Text('WebDAV / NAS'),
+            subtitle: const Text('自建或第三方 WebDAV（群晖、Alist、坚果云等）'),
+          ),
+          RadioListTile<String>(
+            dense: true,
+            value: CloudBackupService.providerBaidu,
+            groupValue: _provider,
+            onChanged: _busy
+                ? null
+                : (String? value) {
+                    if (value != null) setState(() => _provider = value);
+                  },
+            title: const Text('百度网盘'),
+            subtitle: const Text('需要开发者 AppKey 与授权'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWebdavPanel(ThemeData theme, AppLocalizations l10n) {
+    return _panel(
+      theme,
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTheme.spacing3,
+              vertical: AppTheme.spacing1,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.dns_outlined,
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: AppTheme.spacing2),
+                Expanded(
+                  child: Text(
+                    'WebDAV 服务器',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.spacing3,
+              AppTheme.spacing2,
+              AppTheme.spacing3,
+              AppTheme.spacing3,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '填入完整地址，例如 http://192.168.1.10:5005/dav 。密码保存在系统安全存储中。',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppTheme.spacing2),
+                _compactTextField(
+                  theme: theme,
+                  controller: _webdavUrlController,
+                  label: '服务器地址',
+                  hint: 'https://example.com/dav',
+                ),
+                const SizedBox(height: AppTheme.spacing2),
+                _compactTextField(
+                  theme: theme,
+                  controller: _webdavUserController,
+                  label: '用户名',
+                ),
+                const SizedBox(height: AppTheme.spacing2),
+                _compactTextField(
+                  theme: theme,
+                  controller: _webdavPassController,
+                  label: '密码',
+                ),
+                const SizedBox(height: AppTheme.spacing2),
+                _compactTextField(
+                  theme: theme,
+                  controller: _webdavDirController,
+                  label: '远端目录',
+                  hint: CloudBackupService.defaultWebdavRemoteDir,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1005,6 +1184,9 @@ class _CloudBackupSettingsPageState extends State<CloudBackupSettingsPage> {
       _secretKeyController.text.trim().isNotEmpty;
 
   bool get _canUseAuthorizedActions {
+    if (_provider == CloudBackupService.providerWebdav) {
+      return _webdavUrlController.text.trim().isNotEmpty;
+    }
     final CloudBackupSettings? settings = _settings;
     return _hasAppSecret &&
         (settings?.isAuthorized ?? false) &&

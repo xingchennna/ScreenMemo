@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
@@ -89,6 +89,35 @@ jobs:
           name: screenmemo-arm64-release
           path: build/app/outputs/flutter-apk/*.apk
           retention-days: 14
+
+      - name: Dump build error to repo
+        if: always()
+        run: |
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          if [ -f "$APK" ]; then
+            echo "apk_ok" >> "$GITHUB_STEP_SUMMARY"
+            rm -f BUILD_ERROR.md
+            exit 0
+          fi
+          {
+            echo "<!-- 构建失败于 $(date -u +%Y-%m-%dT%H:%M:%SZ) -->"
+            echo "# 构建失败"
+            echo ""
+            echo '## build.log 尾部'
+            echo '```'
+            tail -c 20000 /tmp/build.log 2>/dev/null || echo '(no build.log)'
+            echo '```'
+            echo ""
+            echo '## pub.log 尾部'
+            echo '```'
+            tail -c 4000 /tmp/pub.log 2>/dev/null || echo '(no pub.log)'
+            echo '```'
+          } > BUILD_ERROR.md
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git add -f BUILD_ERROR.md
+          git commit -m "ci: dump build error" || true
+          git push || echo "push failed"
 
       - name: Collect logs into summary
         if: always()

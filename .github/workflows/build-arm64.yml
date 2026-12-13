@@ -1,0 +1,104 @@
+name: build-arm64-apk
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Probe environment
+        continue-on-error: true
+        run: |
+          {
+            echo '### Probe'
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+            echo "sdkmanager=$(command -v sdkmanager || echo MISSING)"
+            echo '```'
+            ls "$ANDROID_HOME" 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up JDK 17
+        continue-on-error: true
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK packages
+        continue-on-error: true
+        run: |
+          SDKM="$(command -v sdkmanager || true)"
+          if [ -z "$SDKM" ]; then SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"; fi
+          yes | "$SDKM" --licenses > /tmp/licenses.log 2>&1 || true
+          "$SDKM" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.0.12077973" > /tmp/sdk.log 2>&1
+          echo "sdk_exit=$?" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Flutter
+        continue-on-error: true
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+          cache: true
+
+      - name: Generate self-signed release keystore
+        continue-on-error: true
+        working-directory: android/app
+        run: |
+          keytool -genkeypair -v -keystore upload-keystore.jks -storetype JKS \
+            -keyalg RSA -keysize 2048 -validity 10000 -alias screenmemo \
+            -storepass screenmemo123 -keypass screenmemo123 \
+            -dname "CN=ScreenMemo Personal Build, OU=Personal, O=Personal, L=Shijiazhuang, ST=Hebei, C=CN" > /tmp/key.log 2>&1
+          printf 'storePassword=screenmemo123\nkeyPassword=screenmemo123\nkeyAlias=screenmemo\nstoreFile=upload-keystore.jks\n' > ../key.properties
+          echo "key_exit=$?" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Dependencies and l10n
+        continue-on-error: true
+        run: |
+          flutter pub get > /tmp/pub.log 2>&1
+          flutter gen-l10n > /tmp/l10n.log 2>&1
+          echo "deps_done" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build release APK (arm64)
+        continue-on-error: true
+        run: |
+          flutter build apk --release --target-platform android-arm64 --build-name=1.5.9 --build-number=1001 > /tmp/build.log 2>&1
+          echo "build_exit=$?" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify and list outputs
+        continue-on-error: true
+        run: |
+          ls -lh build/app/outputs/flutter-apk/ > /tmp/ls.log 2>&1 || true
+          "$ANDROID_HOME"/build-tools/36.0.0/apksigner verify --verbose build/app/outputs/flutter-apk/app-release.apk >> /tmp/ls.log 2>&1 || true
+
+      - name: Upload APK
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenmemo-arm64-release
+          path: build/app/outputs/flutter-apk/*.apk
+          retention-days: 14
+
+      - name: Collect logs into summary
+        if: always()
+        run: |
+          {
+            echo '## Step log tails'
+            for f in /tmp/licenses.log /tmp/sdk.log /tmp/key.log /tmp/pub.log /tmp/l10n.log /tmp/build.log /tmp/ls.log; do
+              echo "### $f"
+              echo '```'
+              tail -c 12000 "$f" 2>/dev/null || echo '(no file)'
+              echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
